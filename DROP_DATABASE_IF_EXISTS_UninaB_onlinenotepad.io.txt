@@ -1,0 +1,305 @@
+DROP DATABASE IF EXISTS UninaBioGarden;
+
+CREATE DATABASE UninaBioGarden CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+
+USE UninaBioGarden;
+
+
+
+-- ===========================================================
+
+-- 1. CREAZIONE TABELLE
+
+-- ===========================================================
+
+
+
+-- Tabella Utenti
+
+CREATE TABLE Utente (
+
+    idUtente INT AUTO_INCREMENT PRIMARY KEY,
+
+    nome VARCHAR(100) NOT NULL,
+
+    cognome VARCHAR(100) NOT NULL,
+
+    email VARCHAR(150) NOT NULL UNIQUE,
+
+    password_hash VARCHAR(256) NOT NULL,
+
+    ruolo ENUM('proprietario', 'coltivatore') NOT NULL
+
+);
+
+
+
+-- Tabella Lotti
+
+CREATE TABLE Lotto (
+
+    idLotto INT AUTO_INCREMENT PRIMARY KEY,
+
+    nome VARCHAR(100) NOT NULL,
+
+    posizione VARCHAR(255) NOT NULL,
+
+    dimensione DECIMAL(8,2) NOT NULL,
+
+    idProprietario INT NOT NULL,
+
+    FOREIGN KEY (idProprietario) REFERENCES Utente(idUtente) ON DELETE CASCADE
+
+);
+
+
+
+-- Tabella Progetti
+
+CREATE TABLE Progetto (
+
+    idProgetto INT AUTO_INCREMENT PRIMARY KEY,
+
+    nome VARCHAR(150) NOT NULL,
+
+    stagione VARCHAR(50) NOT NULL,
+
+    dataInizio DATE NOT NULL,
+
+    dataFine DATE NOT NULL,
+
+    descrizione TEXT
+
+);
+
+
+
+-- Tabella Attività
+
+-- Copre: "svolgendo diverse attività come semina, irrigazione o raccolta... monitorata nel tempo"
+
+CREATE TABLE Attivita (
+
+    idAttivita INT AUTO_INCREMENT PRIMARY KEY,
+
+    tipo VARCHAR(50) NOT NULL, 
+
+    descrizione TEXT,
+
+    stato ENUM('pianificata', 'in_corso', 'completata', 'annullata') DEFAULT 'pianificata',
+
+    priorita ENUM('bassa', 'media', 'alta') DEFAULT 'media',
+
+    dataPianificata DATETIME NOT NULL,
+
+    idColtivatore INT NOT NULL, 
+
+    idLotto INT NOT NULL,       
+
+    idProgetto INT NOT NULL,    
+
+    FOREIGN KEY (idColtivatore) REFERENCES Utente(idUtente) ON DELETE CASCADE,
+
+    FOREIGN KEY (idLotto) REFERENCES Lotto(idLotto) ON DELETE CASCADE,
+
+    FOREIGN KEY (idProgetto) REFERENCES Progetto(idProgetto) ON DELETE CASCADE
+
+);
+
+
+
+-- Tabella Colture
+
+-- [REQ TRACCIA]: Aggiunto 'tempoMaturazione' (giorni)
+
+CREATE TABLE Coltura (
+
+    idColtura INT AUTO_INCREMENT PRIMARY KEY,
+
+    tipo VARCHAR(100) NOT NULL, 
+
+    dataSemina DATE NOT NULL,
+
+    tempoMaturazione INT NOT NULL, -- ES: 90 giorni per i pomodori
+
+    quantitaPianificata DECIMAL(10,2), -- La stima iniziale
+
+    idLotto INT NOT NULL,
+
+    FOREIGN KEY (idLotto) REFERENCES Lotto(idLotto) ON DELETE CASCADE
+
+);
+
+
+
+-- Tabella Raccolta
+
+-- [REQ TRACCIA]: "specificando la quantità prevista" vs "effettiva"
+
+CREATE TABLE Raccolta (
+
+    idRaccolta INT AUTO_INCREMENT PRIMARY KEY,
+
+    idColtura INT NOT NULL,
+
+    dataEffettiva DATE DEFAULT (CURDATE()),
+
+    quantitaPrevista DECIMAL(10,2), -- Quello che pensavi di raccogliere
+
+    quantitaEffettiva DECIMAL(10,2) NOT NULL, -- Quello che hai realmente raccolto (per il grafico)
+
+    FOREIGN KEY (idColtura) REFERENCES Coltura(idColtura) ON DELETE CASCADE
+
+);
+
+
+
+-- Tabella Anomalie [REQ TRACCIA EXTRA]
+
+-- "registrare anomalie (es. infestazioni, siccità)"
+
+CREATE TABLE Anomalia (
+
+    idAnomalia INT AUTO_INCREMENT PRIMARY KEY,
+
+    tipo ENUM('infestazione', 'siccita', 'malattia', 'meteo_avverso') NOT NULL,
+
+    descrizione TEXT,
+
+    dataRilevazione DATE DEFAULT (CURDATE()),
+
+    risolta BOOLEAN DEFAULT FALSE,
+
+    idLotto INT NOT NULL,
+
+    FOREIGN KEY (idLotto) REFERENCES Lotto(idLotto) ON DELETE CASCADE
+
+);
+
+
+
+-- ===========================================================
+
+-- 2. POPOLAMENTO DATI
+
+-- ===========================================================
+
+
+
+-- A) UTENTI
+
+INSERT INTO Utente (nome, cognome, email, password_hash, ruolo) VALUES 
+
+('Mario', 'Rossi', 'mario@radici.it', SHA2('password', 256), 'proprietario'),
+
+('Giulia', 'Bianchi', 'giulia@radici.it', SHA2('password', 256), 'proprietario'),
+
+('Antonio', 'Esposito', 'antonio@radici.it', SHA2('password', 256), 'proprietario'),
+
+('Luigi', 'Verdi', 'luigi@radici.it', SHA2('password', 256), 'coltivatore'),
+
+('Sofia', 'Neri', 'sofia@radici.it', SHA2('password', 256), 'coltivatore'),
+
+('Marco', 'Gialli', 'marco@radici.it', SHA2('password', 256), 'coltivatore'),
+
+('Anna', 'Blu', 'anna@radici.it', SHA2('password', 256), 'coltivatore');
+
+
+
+-- B) LOTTI
+
+INSERT INTO Lotto (nome, posizione, dimensione, idProprietario) VALUES 
+
+('Orto Nord', 'Esposizione Sud', 50.0, 1),
+
+('Serra Piccola', 'Zona Umida', 30.0, 1),
+
+('Giardino Aromatico', 'Terrazzamento A', 25.5, 2),
+
+('Campo Fiori', 'Zona Collinare', 100.0, 2),
+
+('Tenuta Grande', 'Pianura', 500.0, 3),
+
+('Vigneto Sperimentale', 'Sud-Ovest', 200.0, 3);
+
+
+
+-- C) PROGETTI
+
+INSERT INTO Progetto (nome, stagione, dataInizio, dataFine, descrizione) VALUES 
+
+('Ortaggi Estivi 2025', 'Estate', '2025-06-01', '2025-09-30', 'Produzione intensiva pomodori'),
+
+('Erbe Officinali', 'Primavera', '2025-03-01', '2025-06-30', 'Coltivazione basilico e menta'),
+
+('Provvista Invernale', 'Inverno', '2025-10-01', '2026-02-28', 'Patate e Zucche');
+
+
+
+-- D) ATTIVITÀ (Scadenze per notifiche)
+
+INSERT INTO Attivita (tipo, descrizione, stato, priorita, dataPianificata, idColtivatore, idLotto, idProgetto) VALUES 
+
+('semina', 'Seminare Pomodori Cuore di Bue', 'pianificata', 'alta', DATE_ADD(CURDATE(), INTERVAL 1 DAY), 4, 1, 1), 
+
+('irrigazione', 'Controllo impianto a goccia', 'pianificata', 'media', DATE_ADD(CURDATE(), INTERVAL 2 DAY), 4, 1, 1),
+
+('raccolta', 'Raccogliere Basilico maturo', 'pianificata', 'alta', CURDATE(), 5, 3, 2), 
+
+('monitoraggio', 'Controllo parassiti Rose', 'pianificata', 'media', DATE_ADD(CURDATE(), INTERVAL 1 DAY), 5, 4, 2),
+
+('concimazione', 'Concimare terreno patate', 'pianificata', 'bassa', DATE_ADD(CURDATE(), INTERVAL 20 DAY), 6, 5, 3),
+
+('potatura', 'Potatura siepi', 'pianificata', 'media', DATE_ADD(CURDATE(), INTERVAL 25 DAY), 7, 6, 3);
+
+
+
+-- E) COLTURE (Con Tempo di Maturazione)
+
+INSERT INTO Coltura (tipo, dataSemina, tempoMaturazione, quantitaPianificata, idLotto) VALUES 
+
+('Pomodori', '2025-03-01', 90, 500, 1), -- 90 giorni
+
+('Zucchine', '2025-03-15', 60, 300, 1), -- 60 giorni
+
+('Peperoni', '2025-04-01', 80, 200, 1),
+
+('Basilico', '2025-04-01', 40, 50, 3),
+
+('Fragole', '2025-03-10', 50, 100, 3),
+
+('Menta', '2025-03-20', 40, 40, 4),
+
+('Patate', '2025-02-01', 120, 1000, 5),
+
+('Zucche', '2025-04-01', 100, 500, 5);
+
+
+
+-- F) RACCOLTA (Con confronto Previsto vs Effettivo)
+
+INSERT INTO Raccolta (idColtura, quantitaPrevista, quantitaEffettiva) VALUES 
+
+(1, 50.0, 50.5), (1, 60.0, 60.0), (1, 50.0, 45.0), -- Pomodori
+
+(2, 30.0, 30.0), (2, 40.0, 35.5), (2, 30.0, 28.0), -- Zucchine
+
+(3, 25.0, 20.0), (3, 25.0, 25.0),                  -- Peperoni
+
+(4, 5.0, 5.0),   (4, 5.0, 4.5),                    -- Basilico
+
+(5, 15.0, 12.0), (5, 15.0, 15.5),                  -- Fragole
+
+(7, 200.0, 200.0), (7, 250.0, 250.0),              -- Patate
+
+(8, 50.0, 50.0), (8, 60.0, 60.0);                  -- Zucche
+
+
+
+-- G) ANOMALIE (Per coprire il punto Extra)
+
+INSERT INTO Anomalia (tipo, descrizione, idLotto) VALUES 
+
+('siccita', 'Terreno troppo arido nel settore nord', 1),
+
+('infestazione', 'Presenza di afidi sulle rose', 4);
